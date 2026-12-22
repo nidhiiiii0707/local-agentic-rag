@@ -41,12 +41,6 @@ def to_markdown(rows: list[list[str]]) -> str:
     return "\n".join([line(header), line(["---"] * len(header)), *map(line, body)])
 
 
-def row_sentences(rows: list[list[str]]) -> list[str]:
-    """One 'Column: value; Column: value' string per data row (empty cells skipped)."""
-    header, *body = rows
-    sentences = []
-    for row in body:
-        pairs = [f"{name}: {value}" for name, value in zip(header, row) if value]
-        if pairs:
-            sentences.append("; ".join(pairs))
-    return sentences
+def row_sentence(header: list[str], row: list[str]) -> str:
+    """'Column: value; Column: value' for one data row (empty cells skipped)."""
+    return "; ".join(f"{name}: {value}" for name, value in zip(header, row) if value)

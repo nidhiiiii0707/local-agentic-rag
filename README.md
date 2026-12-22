@@ -12,6 +12,7 @@ Built from scratch as a learning project, one stage at a time, and measured with
 - **Grounded answers:** answers use only retrieved text and cite chunks like `[report.pdf #4]`. Citations that point at chunks it never retrieved are removed in code.
 - **"I don't know" when appropriate:** a similarity cutoff rejects off-topic questions, and the answer prompt rejects on-topic questions the documents don't answer.
 - **Table-aware PDF parsing:** tables become Markdown plus one chunk per row. When a row is retrieved, its whole table comes along too.
+- **Computed table answers:** for ranking and filter questions ("tallest", "first", "taller than 40 m"), the agent calls a `table_query` tool that sorts and filters the stored rows **in code**. If no column fits, the app refuses instead of guessing.
 - **Observability:** every question is traced (router decision, searches, scores, chunks filtered out, refusal source, per-step latency) to `traces.jsonl`, with a Traces view in the app.
 - **Evals:** 18 test cases run against a throwaway database, reporting retrieval hit rate, refusal accuracy, and answer correctness, and flagging regressions against the previous run.
 - **Swappable chat model:** every LLM call goes through one function (`llm.chat`). A sidebar dropdown switches models per session.
@@ -35,10 +36,11 @@ Built from scratch as a learning project, one stage at a time, and measured with
         ▼
   ingest/chunker ──► text chunks (500 chars, 100 overlap, per page)
                      table chunks (whole table, header repeated if split)
-                     table_row chunks ("Column: value; ..." one per row)
+                     table_row chunks ("Column: value; ..." one per row,
+                                       cells also kept as row_json)
         │
         ▼
-  embeddinggemma ──► ChromaDB (chroma_db/)  vector + text + {source, page, type, table_id}
+  embeddinggemma ──► ChromaDB (chroma_db/)  vector + text + {source, page, type, table_id, row_json}
 
 
                  QUESTION (per message)
@@ -48,14 +50,19 @@ Built from scratch as a learning project, one stage at a time, and measured with
   1. ROUTER (chat call) ── small talk? ──► friendly reply, no search
         │ needs documents
         ▼
-  2. AGENT LOOP (chat call + search_documents tool, ≤3 calls)
-        │  each search: embed query ► ChromaDB top-3 ► drop score < 0.35
+  2. AGENT LOOP (chat call + 2 tools, ≤3 calls in total)
+        │  search_documents: embed query ► ChromaDB top-3 ► drop score < 0.35
+        │  table_query:      rebuild tables from row_json ► match column ►
+        │                    parse numbers ► filter / sort IN CODE ► computed result
+        │
+        ├── table_query tried, every call failed ──► "I don't know..." (code)
         ▼
   2b. PARENT RETRIEVAL: for each retrieved table_row, add its whole table
-        │
+        │                (skipped for a table that already has a computed result)
         ├── no chunks left ──► "I don't know based on the provided documents."  (code)
         ▼
-  3. ANSWER (chat call, NO tools, grounded prompt + labelled context)
+  3. ANSWER (chat call, NO tools, grounded prompt + labelled context,
+             computed results first)
         │
         ▼
   strip unverified citations ──► answer + sources ──► Streamlit UI
@@ -90,17 +97,20 @@ To use a different default model, change `CHAT_MODEL` in `config.py`, or pick on
 ## Running the evals
 
 ```powershell
-python run_evals.py
+python run_evals.py                    # uses CHAT_MODEL from config.py
+python run_evals.py --model llama3.2   # any installed Ollama model
 ```
 
-This indexes `sample.txt` and `test_table.pdf` into a **temporary** database (your `chroma_db` is never touched), runs the 18 cases in `evals/cases.json` through the real agent, and prints:
+This indexes `sample.txt` and `test_table.pdf` into a **temporary** database (your `chroma_db` is never touched), runs the 22 cases in `evals/cases.json` through the real agent, and prints:
 
 - **Retrieval hit rate:** the expected fact was in a chunk the model saw.
 - **Refusal accuracy:** it refused exactly when it should.
 - **Answer correctness:** the expected fact is in the answer, or it correctly refused.
-- A **failures table** showing what was retrieved for each failure, and **changes since the previous run**, so regressions stand out.
+- A **failures table** showing what was retrieved for each failure, and **changes since that model's previous run**, so regressions stand out.
 
-It takes about 1 minute with `llama3.2` and about 2–3 minutes with `qwen2.5:7b`. Per-case results go to `evals/last_run.json` and traces to `evals/last_run_traces.jsonl`.
+It takes about 1 minute with `llama3.2` and about 2–3 minutes with `qwen2.5:7b`. Results are saved per model (`evals/last_run_<model>.json`, plus a `_traces.jsonl` file), so each model is compared with its own previous run.
+
+A case's `expected_fact` is a string, a list of strings (all must appear), or `null`.
 
 ## What I learned
 
@@ -119,11 +129,15 @@ llama3.2 often cited the wrong chunk or added a citation to its own "I don't kno
 A 12-row table stored as one chunk scored **0.25** for "height of Hollin Sound?", below the cutoff, so the answer was "I don't know". One vector has to summarise all 12 rows, so it matches no single row well. The same row on its own, written as `Station: Hollin Sound; Height (m): 26; ...`, scored **0.61**. So each table is now stored both whole and **row by row**, and when a row is retrieved its whole table is added to the context (**parent retrieval**), linked by a `table_id`.
 
 ### 5. Ranking questions need computation, not retrieval
-"Which station is the tallest?" and "Which station was automated first?" need every row compared. Similarity search can't do that, and even with the whole table in context, llama3.2 picked the wrong row. The 7–8B models got "tallest" right but still failed "automated first". qwen2.5:7b answered it **confidently and wrongly** with a citation, while the llama models refused. The real fix is a tool that sorts or filters the table in code, not a bigger prompt.
+"Which station is the tallest?" and "Which station was automated first?" need every row compared. Similarity search can't do that, and even with the whole table in context, the models kept picking the wrong row, **confidently and with a citation**. On a 22-case set, llama3.2 gave 3 such answers and qwen2.5:7b gave 3 different ones (it listed a 33 m station as "taller than 40 m").
+
+So I added a `table_query` tool. The model only chooses the **column**, the **direction**, and an optional **condition**. The code rebuilds the table from stored cells, parses numbers robustly (`"1,250 m"` → 1250, while an ambiguous cell like `"Fl(2) W 10s"` is skipped rather than guessed), sorts and filters, and returns the rows. The grounded answer step still writes the final answer. If no column matches ("most visitors per year?"), the code refuses.
+
+**Result: confidently wrong answers dropped from 3 to 0 for both models.** But the failure point **moved**. The tool is always right, but a small model can fill in its arguments wrongly: llama3.2 asked for `"> 400"` instead of `"> 40"`, and `sort: highest` for "first". qwen once refused a correct computed result because it didn't connect "highest *Opened*" with "most recently". Every one of these now ends in a **refusal instead of a wrong answer**. That's the trade I want, but they still count as failures.
 
 ### 6. Eval results
 
-All runs: 18 cases (13 with an expected fact, 4 should-refuse, 1 small talk).
+**18-case set** (13 with an expected fact, 4 should-refuse, 1 small talk):
 
 | Run | Chat model | Retrieval hit | Refusal accuracy | Correct | Latency |
 |---|---|---|---|---|---|
@@ -134,8 +148,23 @@ All runs: 18 cases (13 with an expected fact, 4 should-refuse, 1 small talk).
 | | **qwen2.5:7b** | **13/13** | **18/18** | **17/18** | 5.9 s median |
 | | llama3.1:8b | 11/13 | 16/18 | 16/18 | 5.9 s median |
 
-- **Default model: qwen2.5:7b.** It had the best scores and no broken refusals. It also wrote better search queries, so it fixed a retrieval failure without any change to the retrieval code. On 6 GB of VRAM, only about 80% of it fits on the GPU, so it is about 4x slower than llama3.2.
-- **Limitations:** 18 cases is small (each case is about 5.5 points). Correctness is **substring matching** (expected "26" in the answer), so it can't judge wording and may occasionally pass by accident. Pass/fail also can't tell an honest refusal from a confident wrong answer, which I had to check by reading the answers. Latency numbers come from different sessions, and the first question pays the model-loading cost.
+**22-case set** (adds max, min, a filter, and a should-refuse "column that doesn't exist"), before and after `table_query`:
+
+| Chat model | | Retrieval hit | Refusal accuracy | Correct | Confidently wrong | Median latency |
+|---|---|---|---|---|---|---|
+| llama3.2 | before | 14/16 | 20/22 | 17/22 | 3 (t5, t9, t10) | 1.1 s |
+| | **after** | 14/16 | 20/22 | **20/22** | **0** | 1.5 s |
+| qwen2.5:7b | before | 16/16 | 22/22 | 19/22 | 3 (t6, t9, t11) | 4.5 s |
+| | **after** | 16/16 | 21/22 | **21/22** | **0** | 5.4 s |
+
+- **Default model: qwen2.5:7b.** It has the best scores and no broken refusals in any run. It also wrote better search queries, so it fixed a retrieval failure without any change to the retrieval code. On 6 GB of VRAM, only about 80% of it fits on the GPU, so it's about 4x slower than llama3.2.
+- **One regression:** llama3.2 used to pass "taller than 40 m" by reading the table. With the tool it typed `> 400` and refused. qwen's refusal accuracy dropped from 22/22 to 21/22 for a similar reason (an unneeded refusal on "most recently"). No should-refuse case broke.
+- **Limitations:**
+  - 22 cases is small (each case is about 4.5 points).
+  - Correctness is **substring matching** (expected "26" in the answer), so it can't judge wording and may occasionally pass by accident.
+  - Pass/fail can't tell an honest refusal from a confident wrong answer, so I count those separately by reading the answers.
+  - Rewording a prompt can change unrelated cases. The table-tool prompt change also happened to fix a text question for llama3.2.
+  - Latency numbers come from different sessions, and the first question pays the model-loading cost.
 
 ## Project layout
 
@@ -146,6 +175,7 @@ All runs: 18 cases (13 with an expected fact, 4 should-refuse, 1 small talk).
 | `llm.py` | The only code that calls a chat model (`chat`, `use_model`) |
 | `ingest/` | File parsers (`pdf_parser`, `txt_parser`), table helpers, chunker |
 | `stage1_embed.py` … `stage5_agent.py` | The pipeline, in the order it was built: embed → store → search → answer → agent |
+| `table_query.py` | Rank and filter table rows in code: number parsing, column matching, sorting with ties |
 | `tracing.py` | Write and read `traces.jsonl` |
 | `run_evals.py`, `evals/cases.json` | The eval suite |
 | `make_test_pdf.py` | Regenerates `test_table.pdf` (fictional data, so models can't answer from memory) |
@@ -160,3 +190,4 @@ Each stage file still runs on its own, e.g. `python stage3_search.py "Who introd
 - **Borderless tables** aren't detected by pdfplumber. Their content is stored as plain text instead.
 - Documents are identified by **filename**, so two different files with the same name overwrite each other.
 - Text chunks don't cross page boundaries, so a sentence split across two pages is split across two chunks.
+- `table_query` filters and sorts on **one column**. "The tallest station opened after 1900" (filter on one column, sort on another) isn't supported. Tables stored before row data existed must be re-uploaded before they can be queried.

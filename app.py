@@ -29,6 +29,11 @@ def show_sources(msg: dict) -> None:
     with st.expander(f"Sources ({len(hits)})"):
         for h in hits:
             page = f", p.{h['page']}" if h.get("page") else ""  # .txt files have no pages
+            if h.get("type") == "table_query":
+                # Computed, not searched: a similarity score would be meaningless here.
+                st.markdown(f"**{h['source']}{page}, computed from table**, chunk {h['chunk']}")
+                st.text(h["text"])
+                continue
             kind = h.get("type", "text").replace("_", " ")     # "table_row" -> "table row"
             st.markdown(f"**{h['source']}{page}, {kind}**, "
                         f"chunk {h['chunk']}, score {h['score']:.3f}")
@@ -79,6 +84,7 @@ def show_traces(limit: int = 20) -> None:
             outcome = "small talk"
         else:
             outcome = {"code": "refused: nothing passed cutoff",
+                       "cannot_compute": "refused: can't compute from tables",
                        "model": "refused by model"}.get(t.get("refusal"), "answered")
         latency = t.get("latency_s", {})
         title = (f"{t['timestamp'].replace('T', ' ')} | {t['question'][:60]} | "
@@ -93,6 +99,10 @@ def show_traces(limit: int = 20) -> None:
                             f"filtered out {s['filtered_out']}, {s['seconds']:.2f}s")
                 if s["kept"]:
                     st.table(s["kept"])
+            for q in t.get("table_queries", []):
+                status = "computed" if q["ok"] else "can't compute"
+                st.markdown(f"**table_query** `{q['args']}`: {status}, {q['seconds']:.2f}s")
+                st.text(q["result"])
             if t.get("parents_added"):
                 st.markdown(f"**Whole tables added for retrieved rows:** {', '.join(t['parents_added'])}")
             if t.get("error"):

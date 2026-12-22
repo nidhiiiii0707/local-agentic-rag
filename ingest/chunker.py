@@ -3,9 +3,11 @@
 Chunk types: "text", "table" (whole table or a row-split piece of it) and
 "table_row" (one data row written as "Column: value; ...").
 """
+import json
+
 from config import CHUNK_OVERLAP, CHUNK_SIZE, TABLE_MAX_CHARS
 
-from .tables import row_sentences
+from .tables import row_sentence
 
 
 def chunk_text(text: str, size: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> list[str]:
@@ -84,9 +86,15 @@ def chunk_elements(elements: list[dict]) -> list[dict]:
         # Whole table: good for questions across rows ("which is tallest?").
         # Never chunk_text here: it would erase the line breaks Markdown needs.
         for piece in split_table(el["text"]):
-            add(f"{title}\n\n{piece}", el, "table", table_id=table_id)
+            add(f"{title}\n\n{piece}", el, "table", table_id=table_id, table_label=title)
         # One chunk per row: about one thing only, so it scores high in search
         # for questions about a single cell ("height of Hollin Sound?").
-        for sentence in row_sentences(el.get("rows", [])):
-            add(f"{title}. {sentence}", el, "table_row", table_id=table_id)
+        # row_json keeps the cells as data, so table_query can compute over
+        # them without parsing text back apart.
+        header, *body = el.get("rows") or [[]]
+        for row in body:
+            sentence = row_sentence(header, row)
+            if sentence:
+                add(f"{title}. {sentence}", el, "table_row", table_id=table_id, table_label=title,
+                    row_json=json.dumps(dict(zip(header, row)), ensure_ascii=False))
     return chunks

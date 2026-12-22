@@ -16,5 +16,9 @@
   {"id": "t5",  "question": "Which station is the tallest?",                                      "expected_fact": "Grey Mare Rock", "should_refuse": false},
   {"id": "t6",  "question": "Which station was automated first?",                                 "expected_fact": "Ivy Bar",        "should_refuse": false},
   {"id": "t7",  "question": "Who was the last keeper at Ivy Bar?",                                "expected_fact": null,             "should_refuse": true},
-  {"id": "t8",  "question": "Why does Ivy Bar use a quick-flashing light?",                       "expected_fact": "channel",        "should_refuse": false}
+  {"id": "t8",  "question": "Why does Ivy Bar use a quick-flashing light?",                       "expected_fact": "channel",        "should_refuse": false},
+  {"id": "t9",  "question": "Which station opened most recently?",                                "expected_fact": "Lantern Cove",   "should_refuse": false},
+  {"id": "t10", "question": "Which station has the shortest range?",                              "expected_fact": "Ivy Bar",        "should_refuse": false},
+  {"id": "t11", "question": "Which stations are taller than 40 m?",                               "expected_fact": ["Dunmore Spit", "Grey Mare Rock"], "should_refuse": false},
+  {"id": "t12", "question": "Which station had the most visitors per year?",                      "expected_fact": null,             "should_refuse": true}
 ]

@@ -1,4 +1,5 @@
 """Stage 3: embed a question and find the closest stored chunks."""
+import json
 import sys
 
 from stage1_embed import embed
@@ -52,6 +53,36 @@ def get_table(source: str, table_id: str, score: float) -> list[dict]:
     )
     hits = [to_hit(text, meta, score) for text, meta in zip(found["documents"], found["metadatas"])]
     return sorted(hits, key=lambda h: h["chunk"])  # keep split pieces in order
+
+
+def load_tables() -> list[dict]:
+    """Every stored table rebuilt from its row chunks' row_json (used by table_query).
+
+    Returns [{"source", "table_id", "page", "label", "table_chunk", "header", "rows"}],
+    where rows are {column: cell} dicts in their original order.
+    """
+    found = get_collection().get(where={"type": {"$in": ["table", "table_row"]}}, include=["metadatas"])
+    tables: dict[tuple, dict] = {}
+    for meta in found["metadatas"]:
+        if not meta.get("table_id"):
+            continue  # stored before table_id existed: re-upload the file
+        t = tables.setdefault((meta["source"], meta["table_id"]), {
+            "source": meta["source"], "table_id": meta["table_id"], "page": meta.get("page"),
+            "label": meta.get("table_label", "a table"), "table_chunk": None, "rows": [],
+        })
+        if meta["type"] == "table":
+            # A big table is split into pieces; cite the first one.
+            t["table_chunk"] = min(meta["chunk"], t["table_chunk"] or meta["chunk"])
+        elif "row_json" in meta:
+            t["rows"].append((meta["chunk"], json.loads(meta["row_json"])))
+
+    result = []
+    for t in tables.values():
+        if t["rows"] and t["table_chunk"] is not None:
+            t["rows"] = [row for _, row in sorted(t["rows"], key=lambda r: r[0])]
+            t["header"] = list(t["rows"][0])
+            result.append(t)
+    return result
 
 
 if __name__ == "__main__":
