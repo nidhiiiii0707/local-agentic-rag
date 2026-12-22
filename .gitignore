@@ -1,0 +1,12 @@
+# Python
+venv/
+__pycache__/
+*.pyc
+
+# Local data, rebuilt from your own uploads
+chroma_db/
+
+# Logs and eval outputs (regenerated on every run)
+traces.jsonl
+evals/last_run*.json
+evals/last_run*.jsonl

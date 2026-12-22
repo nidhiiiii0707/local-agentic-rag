@@ -1,0 +1,20 @@
+[
+  {"id": "s1",  "question": "Who introduced the Fresnel lens?",                                   "expected_fact": "Augustin",       "should_refuse": false},
+  {"id": "s2",  "question": "In what year was the Fresnel lens introduced?",                      "expected_fact": "1822",           "should_refuse": false},
+  {"id": "s3",  "question": "Who designed the oil lamps with hollow wicks?",                      "expected_fact": "Argand",         "should_refuse": false},
+  {"id": "s4",  "question": "When was the last staffed lighthouse in the United Kingdom automated?", "expected_fact": "1998",        "should_refuse": false},
+  {"id": "s5",  "question": "What did lighthouse stations use to warn ships in fog?",             "expected_fact": "horn",           "should_refuse": false},
+  {"id": "s6",  "question": "What happened to the stones of the Pharos of Alexandria?",           "expected_fact": "fort",           "should_refuse": false},
+  {"id": "s7",  "question": "How tall was the Pharos of Alexandria in meters?",                   "expected_fact": null,             "should_refuse": true},
+  {"id": "s8",  "question": "How much did it cost to build a lighthouse?",                        "expected_fact": null,             "should_refuse": true},
+  {"id": "s9",  "question": "What is a good recipe for chocolate chip cookies?",                  "expected_fact": null,             "should_refuse": true},
+  {"id": "s10", "question": "hi",                                                                 "expected_fact": null,             "should_refuse": false},
+  {"id": "t1",  "question": "What was the height of Hollin Sound?",                               "expected_fact": "26",             "should_refuse": false},
+  {"id": "t2",  "question": "What was the range of the Juniper Ledge station?",                   "expected_fact": "22",             "should_refuse": false},
+  {"id": "t3",  "question": "In what year was Kestrel Isle automated?",                           "expected_fact": "1988",           "should_refuse": false},
+  {"id": "t4",  "question": "What light pattern does Cobble Rock show?",                          "expected_fact": "Oc R",           "should_refuse": false},
+  {"id": "t5",  "question": "Which station is the tallest?",                                      "expected_fact": "Grey Mare Rock", "should_refuse": false},
+  {"id": "t6",  "question": "Which station was automated first?",                                 "expected_fact": "Ivy Bar",        "should_refuse": false},
+  {"id": "t7",  "question": "Who was the last keeper at Ivy Bar?",                                "expected_fact": null,             "should_refuse": true},
+  {"id": "t8",  "question": "Why does Ivy Bar use a quick-flashing light?",                       "expected_fact": "channel",        "should_refuse": false}
+]

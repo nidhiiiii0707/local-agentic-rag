@@ -1,0 +1,15 @@
+A Short History of Lighthouses
+
+For as long as people have sailed, they have needed a way to find the coast at night and avoid the rocks near it. The earliest guides were simple fires lit on hilltops near harbours. Over time these fires were raised onto towers so they could be seen from farther out at sea.
+
+The most famous early lighthouse was the Pharos of Alexandria, built in Egypt in the third century BC during the reign of the Ptolemies. Ancient writers described it as one of the tallest structures in the world, and it is counted among the Seven Wonders of the Ancient World. It stood for well over a thousand years before a series of earthquakes damaged it, and by the fifteenth century its remaining stones had been reused to build a fort on the same site.
+
+For centuries after that, lighthouses burned wood, coal, or candles. These lights were dim and smoky, and much of their glow escaped in every direction instead of travelling out to sea. In the late eighteenth century, oil lamps with hollow wicks, designed by the Swiss inventor Aimé Argand, produced a brighter and steadier flame. Curved metal mirrors placed behind the lamps helped reflect more light toward the water.
+
+The biggest leap came in 1822, when the French physicist Augustin-Jean Fresnel introduced a new kind of lens. Instead of one thick, heavy piece of glass, the Fresnel lens used rings of glass prisms arranged around a central lamp. The prisms bent and focused light that would otherwise have been lost into a single strong beam. A lighthouse fitted with a Fresnel lens could be seen more than twenty miles away, and the design spread to coasts around the world within a few decades.
+
+Lighthouses also needed a way to tell sailors which light they were looking at. Each station was given its own pattern, called a characteristic: a light might flash every five seconds, show two quick flashes followed by darkness, or switch between white and red. By checking the pattern against a chart, a navigator could identify the lighthouse and work out the ship's position. In fog, when lights were hard to see, many stations used horns, bells, or sirens instead.
+
+For most of their history, lighthouses depended on keepers who lived at the station. Keepers trimmed wicks, refilled oil, wound the clockwork that turned the lens, and cleaned soot from the glass every day. The work was lonely, especially on offshore rocks where supply boats could not land for weeks during storms.
+
+Electricity changed this in the twentieth century. Electric lamps, automatic bulb changers, and timers made it possible to run a lighthouse without anyone living there. Most countries automated their lighthouses between the 1960s and the 1990s, and the last staffed lighthouse in the United Kingdom was automated in 1998. Today, satellite navigation means ships rarely rely on lighthouses alone, but many lights still operate as a backup, and others have been preserved as museums.
