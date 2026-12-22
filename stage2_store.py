@@ -54,7 +54,8 @@ def store_chunks(source: str, chunks: list[dict]) -> int:
 def store_document(path: str) -> int:
     """Parse, chunk and store a file from disk (used by the command line below)."""
     p = Path(path)
-    return store_chunks(p.name, chunk_elements(parse_file(p.name, p.read_bytes())))
+    elements, _ = parse_file(p.name, p.read_bytes())
+    return store_chunks(p.name, chunk_elements(elements))
 
 
 def list_documents() -> dict[str, int]:

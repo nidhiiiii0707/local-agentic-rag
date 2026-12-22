@@ -2,23 +2,43 @@
 
 pdfplumber finds tables by their ruling lines (the drawn cell borders).
 Tables without borders are not detected; their content stays in the text.
+
+Pages with no usable text layer (scans) are OCR'd instead. OCR gives plain
+lines of text, so a table on a scanned page becomes text, not a table.
 """
 import io
 import re
 
 import pdfplumber
 
+from .ocr import needs_ocr, ocr_page
 from .tables import normalize_table, to_markdown
 
 # A caption line such as "Table 2: Annual costs" or "TABLE 3 - ...".
 CAPTION = re.compile(r"^(table|tab\.)\s*[\dIVX]", re.IGNORECASE)
 
 
-def parse_pdf(filename: str, data: bytes) -> list[dict]:
-    elements = []
+def parse_pdf(filename: str, data: bytes) -> tuple[list[dict], list[dict]]:
+    """Return (elements, pages). pages has one entry per page:
+    {"page", "method": "text"|"ocr"|"failed", "confidence", "reason"}."""
+    elements, pages = [], []
     with pdfplumber.open(io.BytesIO(data)) as pdf:
         for page_number, page in enumerate(pdf.pages, start=1):
             meta = {"source": filename, "page": page_number}
+
+            reason = needs_ocr(page.extract_text() or "")
+            if reason:
+                result = ocr_page(page)
+                info = {"page": page_number, "confidence": round(result["confidence"], 3),
+                        "reason": reason, "low": result["status"] == "low"}
+                if result["status"] == "failed":
+                    pages.append({**info, "method": "failed"})  # skipped, not indexed
+                    continue
+                pages.append({**info, "method": "ocr"})
+                elements.append({"type": "text", "text": result["text"],
+                                 "metadata": {**meta, "ocr": True}})
+                continue
+            pages.append({"page": page_number, "method": "text"})
 
             tables = []  # (bounding box, rows) for each real table on the page
             for table in page.find_tables():
@@ -32,7 +52,7 @@ def parse_pdf(filename: str, data: bytes) -> list[dict]:
             boxes = [bbox for bbox, _ in tables]
             text = page.filter(lambda obj: not inside_any(obj, boxes)).extract_text() or ""
 
-            if text.strip():  # scanned pages have no text layer and are skipped
+            if text.strip():  # a page that is only a table has no text outside it
                 elements.append({"type": "text", "text": text, "metadata": dict(meta)})
             for bbox, rows in tables:
                 elements.append({
@@ -42,7 +62,7 @@ def parse_pdf(filename: str, data: bytes) -> list[dict]:
                     "label": find_caption(page, bbox),  # None if there is no caption
                     "metadata": dict(meta),
                 })
-    return elements
+    return elements, pages
 
 
 def find_caption(page, bbox) -> str | None:

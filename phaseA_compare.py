@@ -27,7 +27,7 @@ def old_chunks(path: str) -> list[str]:
 
 def new_chunks(path: str) -> list[str]:
     p = Path(path)
-    return [c["text"] for c in chunk_elements(parse_file(p.name, p.read_bytes()))]
+    return [c["text"] for c in chunk_elements(parse_file(p.name, p.read_bytes())[0])]
 
 
 def ask(chunks: list[str], question: str, k: int = 3) -> None:

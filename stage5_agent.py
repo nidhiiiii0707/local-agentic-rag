@@ -281,11 +281,12 @@ def timed(trace: dict, step: str, fn, *args):
 
 
 def run_agent(question: str, history: list[dict] | None = None, verbose: bool = False,
-              trace_file: str | None = TRACE_PATH) -> dict:
+              trace_file: str | None = TRACE_PATH, trace_extra: dict | None = None) -> dict:
     """history = earlier {"role": "user"/"assistant", "content": ...} turns.
 
     Returns {"answer", "sources", "searched", "trace"}. The trace is also
-    appended to `trace_file` (pass None to skip saving).
+    appended to `trace_file` (pass None to skip saving). `trace_extra` adds
+    fields to the trace, e.g. which multi-question message this came from.
     """
     history = history or []
     trace = {
@@ -302,6 +303,7 @@ def run_agent(question: str, history: list[dict] | None = None, verbose: bool = 
         "refusal": None,
         "answer": None,
         "latency_s": {},
+        **(trace_extra or {}),
     }
     started = time.perf_counter()
     try:

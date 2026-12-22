@@ -20,5 +20,24 @@
   {"id": "t9",  "question": "Which station opened most recently?",                                "expected_fact": "Lantern Cove",   "should_refuse": false},
   {"id": "t10", "question": "Which station has the shortest range?",                              "expected_fact": "Ivy Bar",        "should_refuse": false},
   {"id": "t11", "question": "Which stations are taller than 40 m?",                               "expected_fact": ["Dunmore Spit", "Grey Mare Rock"], "should_refuse": false},
-  {"id": "t12", "question": "Which station had the most visitors per year?",                      "expected_fact": null,             "should_refuse": true}
+  {"id": "t12", "question": "Which station had the most visitors per year?",                      "expected_fact": null,             "should_refuse": true},
+  {"id": "m1",  "question": "Who designed the oil lamps with hollow wicks and when was Kestrel Isle automated?",
+   "parts": [{"expected_fact": "Argand", "should_refuse": false},
+             {"expected_fact": "1988",   "should_refuse": false}]},
+  {"id": "m2",  "question": "In what year was the Fresnel lens introduced? How tall was the Pharos of Alexandria in meters?",
+   "parts": [{"expected_fact": "1822", "should_refuse": false},
+             {"expected_fact": null,   "should_refuse": true}]},
+  {"id": "m3",  "question": "Which station has the longest range?\nWhat light pattern does Hollin Sound show?",
+   "parts": [{"expected_fact": "Grey Mare Rock", "should_refuse": false},
+             {"expected_fact": "Oc W",           "should_refuse": false}]},
+
+  {"id": "o1",  "documents": ["test_scanned.pdf"], "question": "Which station was the last on this coast to lose its resident keepers?", "expected_fact": "Grey Mare Rock", "should_refuse": false},
+  {"id": "o2",  "documents": ["test_scanned.pdf"], "question": "What was the height of Hollin Sound?",                     "expected_fact": "26",   "should_refuse": false},
+  {"id": "o3",  "documents": ["test_scanned.pdf"], "question": "Who was the last keeper at Ivy Bar?",                      "expected_fact": null,   "should_refuse": true},
+  {"id": "o4",  "documents": ["test_scanned.pdf"], "held_out": true, "question": "What year did Briar Head first show a light?", "expected_fact": "1859", "should_refuse": false},
+  {"id": "o5",  "documents": ["test_scanned.pdf"], "held_out": true, "question": "Which organisation manages these light stations?", "expected_fact": "Northern Coast Lights Board", "should_refuse": false},
+  {"id": "o6",  "documents": ["test_scanned.pdf"], "held_out": true, "question": "Why does Ivy Bar use a quick-flashing light?", "expected_fact": "channel", "should_refuse": false},
+  {"id": "o7",  "documents": ["test_scanned.pdf"], "held_out": true, "question": "What is the nominal range of Juniper Ledge?", "expected_fact": "22", "should_refuse": false},
+  {"id": "o8",  "documents": ["test_scanned.pdf"], "held_out": true, "question": "How many people visit Dunmore Spit each year?", "expected_fact": null, "should_refuse": true},
+  {"id": "o9",  "documents": ["test_scanned.pdf"], "held_out": true, "question": "Which station is the tallest?", "expected_fact": "Grey Mare Rock", "should_refuse": false}
 ]

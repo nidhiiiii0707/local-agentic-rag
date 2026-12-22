@@ -36,6 +36,7 @@ def to_hit(text: str, meta: dict, score: float) -> dict:
         "page": meta.get("page"),
         "type": meta.get("type", "text"),
         "table_id": meta.get("table_id"),
+        "ocr": bool(meta.get("ocr")),  # text read from a page image, not the PDF's text layer
         "text": text,
         "score": score,
     }

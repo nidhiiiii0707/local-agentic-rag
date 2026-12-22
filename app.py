@@ -9,16 +9,34 @@ import streamlit as st
 from ollama import ResponseError
 
 from config import CHAT_MODEL, TRACE_PATH
-from ingest import SUPPORTED_TYPES, chunk_elements, parse_file
+from ingest import SUPPORTED_TYPES, chunk_elements, page_report, parse_file
 from llm import list_chat_models, use_model
+from multi_question import run_message
 from stage2_store import clear_all, list_documents, store_chunks
-from stage5_agent import is_refusal, run_agent
+from stage5_agent import is_refusal
 from tracing import load_traces
 
 OLLAMA_DOWN = ("Can't reach Ollama. Start the Ollama app (or run `ollama serve` "
                "in a terminal), then try again.")
 
 st.set_page_config(page_title="Local RAG Chat", page_icon="📄")
+
+
+def show_reply(msg: dict) -> None:
+    """An assistant message: one answer, or one block per question it held.
+
+    Each question shows its own answer and its own Sources, so a refusal on
+    one question doesn't hide the sources of another.
+    """
+    parts = msg.get("parts") or []
+    if len(parts) <= 1:
+        st.markdown(msg["content"])
+        show_sources(msg)
+        return
+    for p in parts:
+        st.markdown(f"**{p['question']}**")
+        st.markdown(p["answer"])
+        show_sources({"content": p["answer"], "sources": p["sources"], "searched": p["searched"]})
 
 
 def show_sources(msg: dict) -> None:
@@ -29,6 +47,8 @@ def show_sources(msg: dict) -> None:
     with st.expander(f"Sources ({len(hits)})"):
         for h in hits:
             page = f", p.{h['page']}" if h.get("page") else ""  # .txt files have no pages
+            if h.get("ocr"):
+                page += ", OCR"  # read from a page image: worth double-checking numbers
             if h.get("type") == "table_query":
                 # Computed, not searched: a similarity score would be meaningless here.
                 st.markdown(f"**{h['source']}{page}, computed from table**, chunk {h['chunk']}")
@@ -48,13 +68,15 @@ def index_files(files) -> list[tuple[str, str]]:
     report = []
     for f in files:
         try:
-            elements = parse_file(f.name, f.getvalue())
+            elements, pages = parse_file(f.name, f.getvalue())  # OCRs scanned pages
         except Exception as e:  # damaged or password-protected PDFs end up here
             report.append(("warning", f"{f.name}: couldn't read this file ({e})."))
             continue
+        summary, warnings = page_report(pages)  # e.g. "12 pages: 10 text, 2 OCR, 0 failed"
+        report += [("warning", f"{f.name}: {w}") for w in warnings]
         if not elements:
-            report.append(("warning", f"{f.name}: no text found. It may be a scanned "
-                                      "PDF (pictures of pages), which this app can't read."))
+            report.append(("warning", f"{f.name}: no readable text found, even with OCR"
+                                      f"{f' ({summary})' if summary else ''}."))
             continue
         chunks = chunk_elements(elements)
         try:
@@ -64,7 +86,8 @@ def index_files(files) -> list[tuple[str, str]]:
             break  # every other file would fail the same way
         counts = Counter(c["metadata"]["type"].replace("_", " ") for c in chunks)
         detail = ", ".join(f"{v} {k}" for k, v in counts.items())  # e.g. "3 text, 1 table, 12 table row"
-        report.append(("success", f"{f.name}: stored {n} chunks ({detail})."))
+        report.append(("success", f"{f.name}: {summary + '. ' if summary else ''}"
+                                  f"Stored {n} chunks ({detail})."))
     return report
 
 
@@ -87,7 +110,8 @@ def show_traces(limit: int = 20) -> None:
                        "cannot_compute": "refused: can't compute from tables",
                        "model": "refused by model"}.get(t.get("refusal"), "answered")
         latency = t.get("latency_s", {})
-        title = (f"{t['timestamp'].replace('T', ' ')} | {t['question'][:60]} | "
+        part = f"[part {t['part']}] " if t.get("part") else ""  # one question of a multi-question message
+        title = (f"{t['timestamp'].replace('T', ' ')} | {part}{t['question'][:60]} | "
                  f"{outcome} | {t.get('model', '?')} | {latency.get('total', 0):.1f}s")
 
         with st.expander(title):
@@ -170,9 +194,10 @@ if "messages" not in st.session_state:
 # Redraw the whole conversation (Streamlit starts from a blank page each run).
 for msg in st.session_state.messages:
     with st.chat_message(msg["role"]):
-        st.markdown(msg["content"])
         if msg["role"] == "assistant":
-            show_sources(msg)
+            show_reply(msg)
+        else:
+            st.markdown(msg["content"])
 
 if question := st.chat_input("Ask about your documents"):
     # The agent only needs role + content, not our sources/searched extras.
@@ -183,7 +208,7 @@ if question := st.chat_input("Ask about your documents"):
     with st.chat_message("assistant"):
         try:
             with st.spinner(f"Thinking ({model})..."), use_model(model):
-                result = run_agent(question, history)
+                result = run_message(question, history)  # splits multi-question messages
         except ConnectionError:
             st.error(OLLAMA_DOWN)
             st.stop()  # don't save a half-finished turn
@@ -192,8 +217,9 @@ if question := st.chat_input("Ask about your documents"):
             st.stop()
 
         reply = {"role": "assistant", "content": result["answer"],
-                 "sources": result["sources"], "searched": result["searched"]}
-        st.markdown(reply["content"])
-        show_sources(reply)
+                 "sources": result["sources"], "searched": result["searched"],
+                 "parts": [{"question": p["question"], "answer": p["answer"],
+                            "sources": p["sources"], "searched": p["searched"]} for p in result["parts"]]}
+        show_reply(reply)
 
     st.session_state.messages += [{"role": "user", "content": question}, reply]
